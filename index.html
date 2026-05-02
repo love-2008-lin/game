@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>暗影卡牌 · 冒险者</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-deep: #0a0a0c;
+      --bg-panel: #121218;
+      --border-metal: linear-gradient(145deg, #5c5c6a, #2a2a32 40%, #8a8a98);
+      --text-main: #f5f0e6;
+      --text-dim: #b8b0a0;
+      --accent-gold: #e8c547;
+      --accent-blood: #c43c3c;
+      --accent-magic: #7b68ee;
+      --card-shadow: 0 12px 28px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    html, body {
+      min-height: 100%;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(ellipse 120% 80% at 50% -20%, #1a1a24 0%, var(--bg-deep) 55%);
+      color: var(--text-main);
+    }
+
+    /* 全屏受击闪红：通过 body 上的类触发 */
+    body.damage-flash {
+      animation: flashRed 0.35s ease-out;
+    }
+
+    @keyframes flashRed {
+      0% { box-shadow: inset 0 0 0 2000px rgba(196, 60, 60, 0.45); }
+      100% { box-shadow: inset 0 0 0 2000px rgba(196, 60, 60, 0); }
+    }
+
+    .app {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--accent-gold);
+      text-shadow: 0 0 24px rgba(232, 197, 71, 0.35);
+    }
+
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .panels { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    .panel h2 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--text-dim);
+      margin-bottom: 10px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .avatar {
+      width: 56px;
+      height: 56px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      background: linear-gradient(160deg, #2a2a35, #15151c);
+      border: 2px solid rgba(232, 197, 71, 0.35);
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px 12px;
+      font-size: 0.85rem;
+      flex: 1;
+    }
+
+    .stat-label { color: var(--text-dim); font-size: 0.72rem; }
+    .stat-value { color: var(--text-main); font-weight: 600; }
+    .gold { color: var(--accent-gold); }
+
+    .exp-wrap {
+      margin-top: 10px;
+    }
+
+    .exp-bar-bg {
+      height: 10px;
+      border-radius: 6px;
+      background: #1e1e28;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .exp-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 6px;
+      background: linear-gradient(90deg, #4a3f7a, var(--accent-magic));
+      transition: width 0.35s ease;
+    }
+
+    .exp-text {
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+
+    .shop-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .btn-shop {
+      flex: 1;
+      min-width: 140px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(232, 197, 71, 0.4);
+      background: linear-gradient(180deg, #2c2c38, #1a1a22);
+      color: var(--text-main);
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .btn-shop:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(232, 197, 71, 0.15);
+    }
+
+    .btn-shop:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* 战场：怪物卡在上，技能卡在下 */
+    .battlefield {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      padding: 8px 0 24px;
+    }
+
+    .card-zone {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .card {
+      position: relative;
+      width: min(28vw, 140px);
+      min-width: 100px;
+      aspect-ratio: 3 / 4.2;
+      border-radius: 12px;
+      padding: 10px;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
+      background: linear-gradient(165deg, #3a3a48 0%, #1e1e26 50%, #25252f 100%);
+      border: 2px solid rgba(180, 180, 200, 0.35);
+      box-shadow: var(--card-shadow), 0 0 0 1px rgba(0, 0, 0, 0.6);
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 2px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      pointer-events: none;
+    }
+
+    .card:hover:not(.card--disabled):not(.card--monster) {
+      transform: translateY(-4px) scale(1.02);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55), 0 0 20px rgba(123, 104, 238, 0.12);
+    }
+
+    .card:active:not(.card--disabled):not(.card--monster),
+    .card.card--pulse {
+      transform: scale(0.92);
+    }
+
+    .card--monster {
+      width: min(72vw, 280px);
+      min-width: 220px;
+      max-width: 100%;
+      aspect-ratio: 4 / 3.2;
+      cursor: default;
+      border-color: rgba(196, 60, 60, 0.45);
+    }
+
+    .card--disabled {
+      opacity: 0.5;
+      pointer-events: none;
+      cursor: not-allowed;
+    }
+
+    .card--encounter {
+      border-color: rgba(232, 197, 71, 0.5);
+      box-shadow: var(--card-shadow), 0 0 18px rgba(232, 197, 71, 0.12);
+    }
+
+    .card-emoji {
+      font-size: 2rem;
+      text-align: center;
+      margin-bottom: 6px;
+    }
+
+    .card--monster .card-emoji { font-size: 2.8rem; }
+
+    .card-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-align: center;
+      color: var(--accent-gold);
+      margin-bottom: 6px;
+      letter-spacing: 0.06em;
+    }
+
+    .card-desc {
+      font-size: 0.65rem;
+      color: var(--text-dim);
+      line-height: 1.35;
+      text-align: center;
+    }
+
+    .card-stats {
+      margin-top: 8px;
+      font-size: 0.68rem;
+      color: var(--text-main);
+      line-height: 1.45;
+    }
+
+    .log {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      text-align: center;
+      min-height: 1.5em;
+      padding: 0 8px;
+    }
+
+    .log strong { color: var(--accent-gold); }
+
+    .tier-white { color: #e8e8e8; }
+    .tier-blue { color: #6ab0ff; }
+    .tier-purple { color: #c78fff; }
+    .tier-gold { color: var(--accent-gold); }
+
+    .backpack-slots {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .equip-slot {
+      flex: 1;
+      min-width: 100px;
+      padding: 10px;
+      border-radius: 10px;
+      background: #18181f;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.78rem;
+    }
+
+    .equip-slot .slot-label {
+      font-size: 0.65rem;
+      color: var(--text-dim);
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+    }
+
+    .equip-slot .slot-body {
+      min-height: 2.6em;
+      line-height: 1.35;
+    }
+
+    .inv-list {
+      margin-top: 12px;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+    }
+
+    .inv-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .btn-inline {
+      padding: 4px 10px;
+      font-size: 0.72rem;
+      border-radius: 6px;
+      border: 1px solid rgba(232, 197, 71, 0.45);
+      background: #25252e;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .btn-inline:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .buff-line {
+      margin-top: 8px;
+      font-size: 0.75rem;
+      color: var(--accent-gold);
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(0, 0, 0, 0.72);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    .modal.modal--open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-box {
+      max-width: 400px;
+      width: 100%;
+      padding: 20px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #22222c, #15151a);
+      border: 1px solid rgba(232, 197, 71, 0.35);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-box h3 {
+      font-size: 1rem;
+      margin-bottom: 10px;
+      color: var(--accent-gold);
+    }
+
+    .modal-box p {
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .modal-actions button {
+      flex: 1;
+      min-width: 120px;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: #2a2a34;
+      color: var(--text-main);
+    }
+
+    .modal-actions .btn-primary {
+      border-color: rgba(232, 197, 71, 0.55);
+      background: linear-gradient(180deg, #3a3528, #252018);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>暗影卡牌 · 冒险者</h1>
+
+    <div class="panels">
+      <section class="panel" id="playerPanel">
+        <h2>玩家</h2>
+        <div class="row">
+          <div class="avatar" id="playerAvatar" aria-hidden="true">🧙</div>
+          <div>
+            <div class="stat-value" id="playerName" style="font-size:1rem;margin-bottom:6px;">冒险者</div>
+            <div class="stats-grid">
+              <div><div class="stat-label">生命值</div><div class="stat-value"><span id="playerHp">0</span> / <span id="playerMaxHp">0</span></div></div>
+              <div><div class="stat-label">攻击力</div><div class="stat-value" id="playerAtk">0</div></div>
+              <div><div class="stat-label">防御力</div><div class="stat-value" id="playerDef">0</div></div>
+              <div><div class="stat-label">金币</div><div class="stat-value gold" id="playerGold">0</div></div>
+              <div><div class="stat-label">暴击率</div><div class="stat-value" id="playerCritRate">20%</div></div>
+              <div><div class="stat-label">暴击伤害</div><div class="stat-value" id="playerCritMult">150%</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="exp-wrap">
+          <div class="stat-label">等级 <span id="playerLevel">1</span></div>
+          <div class="exp-bar-bg"><div class="exp-bar-fill" id="expBarFill"></div></div>
+          <div class="exp-text"><span id="expText">0 / 100</span> 经验</div>
+        </div>
+        <div class="shop-row">
+          <button type="button" class="btn-shop" id="btnUpgradeAtk">升级攻击（<span id="costAtk">50</span> 金）</button>
+          <button type="button" class="btn-shop" id="btnUpgradeHp">升级最大生命（<span id="costHp">40</span> 金）</button>
+        </div>
+      </section>
+
+      <section class="panel" id="monsterPanel">
+        <h2>当前怪物（信息）</h2>
+        <div class="row">
+          <div class="avatar" id="monsterAvatarInfo" aria-hidden="true">👹</div>
+          <div class="stats-grid" style="grid-template-columns:1fr 1fr;">
+            <div><div class="stat-label">名称</div><div class="stat-value" id="monsterNameInfo">—</div></div>
+            <div><div class="stat-label">生命</div><div class="stat-value"><span id="monsterHpInfo">0</span> / <span id="monsterMaxHpInfo">0</span></div></div>
+            <div><div class="stat-label">攻击</div><div class="stat-value" id="monsterAtkInfo">0</div></div>
+            <div><div class="stat-label">防御</div><div class="stat-value" id="monsterDefInfo">0</div></div>
+            <div style="grid-column:1/-1;"><div class="stat-label">特殊技能</div><div class="stat-value" id="monsterSkillInfo" style="font-size:0.8rem;line-height:1.35;">—</div></div>
+            <div style="grid-column:1/-1;"><div class="stat-label">掉落</div><div class="stat-value" id="monsterDropsInfo">—</div></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel" id="backpackPanel">
+      <h2>背包 · 装备栏（3）</h2>
+      <div class="backpack-slots">
+        <div class="equip-slot" data-slot="weapon">
+          <div class="slot-label">武器</div>
+          <div class="slot-body" id="slotWeapon">空</div>
+        </div>
+        <div class="equip-slot" data-slot="armor">
+          <div class="slot-label">护甲</div>
+          <div class="slot-body" id="slotArmor">空</div>
+        </div>
+        <div class="equip-slot" data-slot="charm">
+          <div class="slot-label">饰品</div>
+          <div class="slot-body" id="slotCharm">空</div>
+        </div>
+      </div>
+      <div class="buff-line" id="wushenBuffLine" style="display:none;"></div>
+      <div class="inv-list" id="inventoryList"></div>
+    </section>
+
+    <div class="battlefield">
+      <p class="log" id="battleLog">选择一张技能卡开始回合。</p>
+      <div class="card-zone" id="monsterCardZone"></div>
+      <div class="card-zone" id="skillCardZone"></div>
+    </div>
+  </div>
+
+  <div id="equipmentModal" class="modal" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="eqModalTitle">
+      <h3 id="eqModalTitle">获得装备</h3>
+      <p id="eqModalBody"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn-primary" id="eqModalEquip">装备</button>
+        <button type="button" id="eqModalLater">放入背包</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================
+     * 数值配置区：修改此处即可调平衡
+     * =========================
+     */
+    const GAME_CONFIG = {
+      playerName: "冒险者",
+      playerAvatar: "🧙",
+      baseMaxHp: 100,
+      baseAtk: 30,
+      baseDef: 10,
+      startGold: 40,
+      startLevel: 1,
+      expPerLevel: 100,
+      /** 每升一级对三维的固定加成（基础成长） */
+      levelBonus: { hp: 15, atk: 2, def: 1 },
+      /** 商店：每次购买后费用递增 */
+      shopAtkBaseCost: 50,
+      shopAtkCostStep: 25,
+      shopAtkBonus: 3,
+      shopHpBaseCost: 40,
+      shopHpCostStep: 20,
+      shopHpBonus: 20,
+      /** 怪物洞穿：无视玩家防御，伤害 = 攻击力 × 该比例（至少 1） */
+      monsterPierceAtkRatio: 0.8,
+      /** 治疗卡：按最大生命 × 该比例回复 */
+      healCardMaxHpRatio: 0.3,
+      /**
+       * 怪物模板：数值已整体抬高；skill 为怪物特殊技能 id（洞穿/连击/反甲）。
+       */
+      monsterTemplates: [
+        {
+          name: "腐化史莱姆",
+          emoji: "🟢",
+          hp: 95,
+          atk: 22,
+          def: 6,
+          skill: "pierce",
+          goldMin: 12,
+          goldMax: 26,
+          expMin: 22,
+          expMax: 40,
+        },
+        {
+          name: "骸骨兵",
+          emoji: "💀",
+          hp: 150,
+          atk: 16,
+          def: 12,
+          skill: "double",
+          goldMin: 22,
+          goldMax: 42,
+          expMin: 38,
+          expMax: 62,
+        },
+        {
+          name: "暗影狼",
+          emoji: "🐺",
+          hp: 210,
+          atk: 22,
+          def: 18,
+          skill: "thornmail",
+          goldMin: 32,
+          goldMax: 58,
+          expMin: 55,
+          expMax: 88,
+        },
+        {
+          name: "深渊骑士",
+          emoji: "🗡️",
+          hp: 320,
+          atk: 58,
+          def: 28,
+          skill: "double",
+          goldMin: 48,
+          goldMax: 88,
+          expMin: 85,
+          expMax: 130,
+        },
+      ],
+      /** 每击败一只怪，下一关怪物属性乘数 */
+      waveScalingPerKill: 0.08,
+      /** 猛击：以「基础攻击力」为基数参与暴击公式（即当前 ATK） */
+      smashUsesBaseAtkOnly: true,
+      /** 击败怪物后，是否尝试掉落一件未获得过装备的概率（与品质权重独立） */
+      equipmentDropChance: 0.42,
+      /** 集齐全部金色装备后：攻击、防御、最大生命各 +200（武神的祝福） */
+      wushenBlessingFlat: 200,
+    };
+
+    /**
+     * 全装备表：每件唯一 id，仅可获取一次；品质用于掉落权重（白40%/蓝30%/紫20%/金10%）。
+     * 紫色「布甲」与白色重名，展示为「魔纹布甲」以区分。
+     */
+    const EQUIPMENT_LIST = [
+      { id: "wood_knife", name: "木刀", tier: "white", slot: "weapon", atk: 5 },
+      { id: "cloth_white", name: "布甲", tier: "white", slot: "armor", def: 5 },
+      { id: "potion_white", name: "血瓶", tier: "white", slot: "charm", maxHp: 10 },
+      { id: "iron_knife", name: "铁刀", tier: "blue", slot: "weapon", atk: 10 },
+      { id: "iron_armor", name: "铁甲", tier: "blue", slot: "armor", def: 10 },
+      { id: "potion_pro", name: "血瓶pro", tier: "blue", slot: "charm", maxHp: 20 },
+      { id: "diamond_sword", name: "钻石剑", tier: "purple", slot: "weapon", atk: 20 },
+      { id: "cloth_purple", name: "魔纹布甲", tier: "purple", slot: "armor", def: 20 },
+      { id: "potion_promax", name: "血瓶promax", tier: "purple", slot: "charm", maxHp: 30 },
+      { id: "god_sword", name: "武神剑", tier: "gold", slot: "weapon", atk: 40 },
+      { id: "god_armor", name: "武神甲", tier: "gold", slot: "armor", def: 40 },
+      { id: "god_charm", name: "武神祝福", tier: "gold", slot: "charm", maxHp: 60 },
+    ];
+
+    const EQUIP_BY_ID = Object.fromEntries(EQUIPMENT_LIST.map((x) => [x.id, x]));
+
+    const TIER_WEIGHTS = { white: 40, blue: 30, purple: 20, gold: 10 };
+
+    const TIER_LABEL = {
+      white: "白色",
+      blue: "蓝色",
+      purple: "紫色",
+      gold: "金色",
+    };
+
+    /** 怪物特殊技能：在反击阶段替换默认「攻击减防」结算 */
+    const MONSTER_SKILL_META = {
+      pierce: {
+        id: "pierce",
+        name: "洞穿",
+        brief: "无视玩家防御，造成攻击力一定比例的真实伤害",
+      },
+      double: {
+        id: "double",
+        name: "连击",
+        brief: "连续造成两次伤害（每次按攻击对防御结算）",
+      },
+      thornmail: {
+        id: "thornmail",
+        name: "反甲",
+        brief: "伤害 = 怪物攻击力 + (怪物防御 − 玩家防御)，至少 1",
+      },
+    };
+
+    /** 常驻技能卡（每只怪额外随机一张「秘术」见 ENCOUNTER_SKILL_TYPES） */
+    const SKILL_TYPES = {
+      smash: {
+        id: "smash",
+        title: "猛击",
+        emoji: "⚔️",
+        desc: "攻击：按暴击率判定；未暴击=ATK，暴击=ATK×爆伤倍率",
+      },
+      heal: { id: "heal", title: "治疗", emoji: "✨", desc: "恢复 30% 最大生命值" },
+      critRate: {
+        id: "critRate",
+        title: "暴击",
+        emoji: "💥",
+        desc: "永久 +10% 暴击率",
+      },
+      critDmg: {
+        id: "critDmg",
+        title: "爆伤",
+        emoji: "🔥",
+        desc: "永久 +20% 爆伤幅度",
+      },
+    };
+
+    /** 每只新怪出现前随机其一加入手牌 */
+    const ENCOUNTER_SKILL_IDS = [
+      "fireCloud",
+      "iceSpike",
+      "divineWrath",
+      "nullify",
+      "greed",
+      "eternalGuard",
+      "judgment",
+    ];
+
+    const ENCOUNTER_SKILL_TYPES = {
+      fireCloud: {
+        id: "fireCloud",
+        title: "火云术",
+        emoji: "🔥",
+        desc: "点燃：每回合开始时造成 6 点真实伤害（无视怪物防御），直至该怪死亡（不继承到下一只）",
+      },
+      iceSpike: {
+        id: "iceSpike",
+        title: "冰锥术",
+        emoji: "❄️",
+        desc: "冻结：怪物下一次反击无效",
+      },
+      divineWrath: {
+        id: "divineWrath",
+        title: "神怒",
+        emoji: "⚡",
+        desc: "本回合攻击、防御 +20（至怪物反击后结束）",
+      },
+      nullify: {
+        id: "nullify",
+        title: "破万法",
+        emoji: "📜",
+        desc: "本回合怪物特殊技能视为无效（按普攻结算）",
+      },
+      greed: {
+        id: "greed",
+        title: "贪婪",
+        emoji: "💰",
+        desc: "下次猛击后回复该次伤害量的 60% 生命",
+      },
+      eternalGuard: {
+        id: "eternalGuard",
+        title: "永恒守护",
+        emoji: "🛡️",
+        desc: "防御永久 +10",
+      },
+      judgment: {
+        id: "judgment",
+        title: "审判",
+        emoji: "⚖️",
+        desc: "直接造成怪物生命上限 70% 的伤害",
+      },
+    };
+
+    // —— 游戏状态（英文命名） ——
+    let player = {
+      name: GAME_CONFIG.playerName,
+      maxHp: GAME_CONFIG.baseMaxHp,
+      hp: GAME_CONFIG.baseMaxHp,
+      atk: GAME_CONFIG.baseAtk,
+      def: GAME_CONFIG.baseDef,
+      gold: GAME_CONFIG.startGold,
+      level: GAME_CONFIG.startLevel,
+      exp: 0,
+      expToNext: GAME_CONFIG.expPerLevel,
+      kills: 0,
+      shopAtkTimes: 0,
+      shopHpTimes: 0,
+      /** a：使用「暴击」卡牌的累计次数 → 暴击率 = 20% + a×10% */
+      critCardUses: 0,
+      /** b：使用「爆伤」卡牌的累计次数 → 暴击时倍率 = (b×20% + 50% + 100%) */
+      critDmgCardUses: 0,
+      /** 已获得过的装备 id（每件全局只掉一次） */
+      equipmentObtained: new Set(),
+      /** 未穿在身上的装备 id */
+      equipmentInventory: [],
+      /** 三栏：武器 / 护甲 / 饰品 */
+      equipmentEquipped: { weapon: null, armor: null, charm: null },
+    };
+
+    let monster = null;
+    /** 当前敌人附带的随机「秘术」卡 id（spawnMonster 时抽取） */
+    let encounterRandomSkillId = null;
+    /** 火云术：为 true 时，每回合「点击出牌前」先灼烧 6，持续到当前怪死亡；换怪时清除 */
+    let activeFireCloud = false;
+    /** 本场随机「秘术」卡对本怪是否已用过（仅秘术限一次；猛击/治疗等可反复使用） */
+    let encounterSkillUsedThisMonster = false;
+    /** 冰锥术：>0 时跳过怪物下一次完整反击 */
+    let monsterSkipNextCounter = 0;
+    /** 神怒：本回合怪物反击前，玩家攻防面板 +20 用于结算 */
+    let buffDivineWrathThisExchange = false;
+    /** 破万法：下一次怪物反击时无视其模板特殊技能 */
+    let nullifyMonsterSpecialNextCounter = false;
+    /** 贪婪：下一次猛击造成伤害后，回复该伤害的 60% */
+    let greedNextSmashHeal = false;
+    /**
+     * 战斗锁：防止玩家在异步结算完成前重复点击卡牌，
+     * 避免多次结算导致 HP/金币 溢出或逻辑错乱。
+     */
+    let battleLocked = false;
+    /** 装备弹窗打开时禁止操作战斗与商店 */
+    let equipmentModalOpen = false;
+    /** 弹窗当前关联的装备（刚掉落的一件） */
+    let pendingEquipmentItem = null;
+    /** 击败怪后若弹窗延迟生成下一只怪，保存回调 */
+    let afterEquipmentModal = null;
+
+    function getShopAtkCost() {
+      return GAME_CONFIG.shopAtkBaseCost + player.shopAtkTimes * GAME_CONFIG.shopAtkCostStep;
+    }
+
+    function getShopHpCost() {
+      return GAME_CONFIG.shopHpBaseCost + player.shopHpTimes * GAME_CONFIG.shopHpCostStep;
+    }
+
+    /**
+     * 汇总已穿上装备的数值；若已获得过全部三件金色装备，则额外叠加「武神的祝福」固定加成。
+     */
+    function getEquipmentStatTotals() {
+      let atk = 0;
+      let def = 0;
+      let maxHp = 0;
+      const slots = ["weapon", "armor", "charm"];
+      for (const s of slots) {
+        const id = player.equipmentEquipped[s];
+        if (!id) continue;
+        const it = EQUIP_BY_ID[id];
+        if (!it) continue;
+        atk += it.atk || 0;
+        def += it.def || 0;
+        maxHp += it.maxHp || 0;
+      }
+      if (hasWushenBlessing()) {
+        const w = GAME_CONFIG.wushenBlessingFlat;
+        atk += w;
+        def += w;
+        maxHp += w;
+      }
+      return { atk, def, maxHp };
+    }
+
+    /** 三件金色装备均已「获得过」（不要求当前穿在身上）即解锁武神全局 buff */
+    function hasWushenBlessing() {
+      const goldIds = EQUIPMENT_LIST.filter((e) => e.tier === "gold").map((e) => e.id);
+      return goldIds.every((id) => player.equipmentObtained.has(id));
+    }
+
+    /** 是否已集齐全部装备（此后不再尝试掉落） */
+    function hasAllEquipmentObtained() {
+      return player.equipmentObtained.size >= EQUIPMENT_LIST.length;
+    }
+
+    function recalcPlayerCombatStatsFromLevel() {
+      // 等级带来的“基础三维”：1 级时为配置初始值，每升一级叠加 levelBonus
+      const lv = player.level;
+      const bonus = GAME_CONFIG.levelBonus;
+      const baseHp = GAME_CONFIG.baseMaxHp + (lv - 1) * bonus.hp;
+      const baseAtk = GAME_CONFIG.baseAtk + (lv - 1) * bonus.atk;
+      const baseDef = GAME_CONFIG.baseDef + (lv - 1) * bonus.def;
+      const eq = getEquipmentStatTotals();
+      // 商店永久加成 + 装备（含武神祝福固定值）叠加到面板
+      player.maxHp = baseHp + (player.bonusMaxHp || 0) + eq.maxHp;
+      player.atk = baseAtk + (player.bonusAtk || 0) + eq.atk;
+      player.def = baseDef + (player.bonusDef || 0) + eq.def;
+      // 神怒期间允许生命暂时超过面板最大生命（+20），回合末 buff 清除后再压回
+      player.hp = Math.min(player.hp, player.maxHp + getDivineWrathBonus());
+    }
+
+    function spawnMonster() {
+      const idx = player.kills % GAME_CONFIG.monsterTemplates.length;
+      const tpl = GAME_CONFIG.monsterTemplates[idx];
+      const scale = 1 + player.kills * GAME_CONFIG.waveScalingPerKill;
+      monster = {
+        name: tpl.name,
+        emoji: tpl.emoji,
+        maxHp: Math.round(tpl.hp * scale),
+        hp: Math.round(tpl.hp * scale),
+        atk: Math.round(tpl.atk * scale),
+        def: Math.round(tpl.def * scale),
+        goldMin: Math.round(tpl.goldMin * scale),
+        goldMax: Math.round(tpl.goldMax * scale),
+        expMin: Math.round(tpl.expMin * scale),
+        expMax: Math.round(tpl.expMax * scale),
+        /** 特殊技能 id，与 MONSTER_SKILL_META 对应；无则按普攻 */
+        skillId: tpl.skill && MONSTER_SKILL_META[tpl.skill] ? tpl.skill : null,
+      };
+      monster.hp = monster.maxHp;
+      encounterRandomSkillId =
+        ENCOUNTER_SKILL_IDS[Math.floor(Math.random() * ENCOUNTER_SKILL_IDS.length)];
+      activeFireCloud = false;
+      encounterSkillUsedThisMonster = false;
+      monsterSkipNextCounter = 0;
+      buffDivineWrathThisExchange = false;
+      nullifyMonsterSpecialNextCounter = false;
+      greedNextSmashHeal = false;
+    }
+
+    function getDivineWrathBonus() {
+      return buffDivineWrathThisExchange ? 20 : 0;
+    }
+
+    /**
+     * 火云术灼烧：直接扣减怪物生命，不调用 damageAfterDefense，即无视怪物防御。
+     */
+    function applyFireCloudBurnDamage() {
+      const amt = 6;
+      if (!monster || monster.hp <= 0) return 0;
+      monster.hp -= amt;
+      return amt;
+    }
+
+    /**
+     * 计算怪物本回合反击对玩家造成的总伤害与战斗日志片段。
+     * - 洞穿：无视防御，伤害 = floor(ATK × monsterPierceAtkRatio)，至少 1。
+     * - 连击：两次 damageAfterDefense(ATK, 玩家防御)。
+     * - 反甲：floor(ATK + 怪物防御 − 玩家防御)，至少 1（不再叠乘玩家防御减免）。
+     */
+    function computeMonsterCounterattack() {
+      const mAtk = monster.atk;
+      const mDef = monster.def;
+      const pDef = player.def + getDivineWrathBonus();
+      const sid = nullifyMonsterSpecialNextCounter ? null : monster.skillId;
+
+      if (sid === "pierce") {
+        const ratio = GAME_CONFIG.monsterPierceAtkRatio;
+        const dmg = Math.max(1, Math.floor(mAtk * ratio));
+        return {
+          total: dmg,
+          logHtml: `<strong>洞穿</strong>：无视防御，攻击力×${Math.round(
+            ratio * 100
+          )}% 的真实伤害，受到 <strong>${dmg}</strong> 点。`,
+        };
+      }
+
+      if (sid === "double") {
+        const d1 = damageAfterDefense(mAtk, pDef);
+        const d2 = damageAfterDefense(mAtk, pDef);
+        return {
+          total: d1 + d2,
+          logHtml: `<strong>连击</strong>：第一击 <strong>${d1}</strong>，第二击 <strong>${d2}</strong>，共 <strong>${d1 + d2}</strong>。`,
+        };
+      }
+
+      if (sid === "thornmail") {
+        const raw = mAtk + (mDef - pDef);
+        const dmg = Math.max(1, Math.floor(raw));
+        return {
+          total: dmg,
+          logHtml: `<strong>反甲</strong>：受到 <strong>${dmg}</strong> 点（攻击力 + 防御差）。`,
+        };
+      }
+
+      const taken = damageAfterDefense(mAtk, pDef);
+      return {
+        total: taken,
+        logHtml: `怪物反击，你受到 <strong>${taken}</strong> 点伤害。`,
+      };
+    }
+
+    function getMonsterSkillDisplayHtml() {
+      if (!monster || !monster.skillId) return "无";
+      const meta = MONSTER_SKILL_META[monster.skillId];
+      if (!meta) return "无";
+      return `<span style="color:var(--accent-blood)">${meta.name}</span> — ${meta.brief}`;
+    }
+
+    function getEncounterSkillTitle() {
+      const s = encounterRandomSkillId && ENCOUNTER_SKILL_TYPES[encounterRandomSkillId];
+      return s ? s.title : "—";
+    }
+
+    function damageAfterDefense(rawDamage, defense) {
+      // 简单减伤：最终伤害 = max(1, 原始伤害 - 防御)
+      return Math.max(1, Math.floor(rawDamage - defense));
+    }
+
+    /**
+     * 暴击率：P = (20 + a×10)%，a 为已使用「暴击」卡次数。
+     * 爆伤倍率（暴击时）：M = (b×20% + 50% + 100%) = 1.5 + 0.2b，b 为已使用「爆伤」卡次数。
+     */
+    function getCritChanceDecimal() {
+      const a = player.critCardUses || 0;
+      return Math.min(1, 0.2 + a * 0.1);
+    }
+
+    function getCritDamageMultiplier() {
+      const b = player.critDmgCardUses || 0;
+      return b * 0.2 + 0.5 + 1.0;
+    }
+
+    /**
+     * 猛击伤害：先按基础攻击力（当前实现为 ATK，或由配置决定是否×2）得到 rawBase，
+     * 再掷暴击；未暴击则伤害=rawBase，暴击则=rawBase×爆伤倍率；最后穿防御。
+     */
+    function computeSmashDamageVsMonster() {
+      const a = player.critCardUses || 0;
+      const b = player.critDmgCardUses || 0;
+      const critChance = getCritChanceDecimal();
+      const dw = getDivineWrathBonus();
+      const baseAtk =
+        (GAME_CONFIG.smashUsesBaseAtkOnly ? player.atk : player.atk * 2) + dw;
+      const critMult = getCritDamageMultiplier();
+      const isCrit = Math.random() < critChance;
+      const rawBeforeDef = isCrit ? baseAtk * critMult : baseAtk;
+      const dealt = damageAfterDefense(rawBeforeDef, monster.def);
+      return {
+        dealt,
+        isCrit,
+        critChancePct: Math.round(critChance * 1000) / 10,
+        critMultDisplay: Math.round(critMult * 1000) / 10,
+        rawBeforeDef: Math.floor(rawBeforeDef),
+        a,
+        b,
+      };
+    }
+
+    function triggerDamageFlash() {
+      document.body.classList.remove("damage-flash");
+      void document.body.offsetWidth;
+      document.body.classList.add("damage-flash");
+      setTimeout(() => document.body.classList.remove("damage-flash"), 400);
+    }
+
+    function setLog(html) {
+      document.getElementById("battleLog").innerHTML = html;
+    }
+
+    function renderPlayerUI() {
+      recalcPlayerCombatStatsFromLevel();
+      document.getElementById("playerAvatar").textContent = GAME_CONFIG.playerAvatar;
+      document.getElementById("playerName").textContent = player.name;
+      document.getElementById("playerHp").textContent = Math.max(0, Math.floor(player.hp));
+      document.getElementById("playerMaxHp").textContent = Math.floor(player.maxHp);
+      document.getElementById("playerAtk").textContent = Math.floor(player.atk);
+      document.getElementById("playerDef").textContent = Math.floor(player.def);
+      document.getElementById("playerGold").textContent = Math.floor(player.gold);
+      document.getElementById("playerLevel").textContent = player.level;
+      const pct = player.expToNext > 0 ? (player.exp / player.expToNext) * 100 : 100;
+      document.getElementById("expBarFill").style.width = `${Math.min(100, pct)}%`;
+      document.getElementById("expText").textContent = `${Math.floor(player.exp)} / ${Math.floor(player.expToNext)}`;
+      const cAtk = getShopAtkCost();
+      const cHp = getShopHpCost();
+      document.getElementById("costAtk").textContent = cAtk;
+      document.getElementById("costHp").textContent = cHp;
+      const uiLocked = battleLocked || equipmentModalOpen;
+      document.getElementById("btnUpgradeAtk").disabled = uiLocked || player.gold < cAtk;
+      document.getElementById("btnUpgradeHp").disabled = uiLocked || player.gold < cHp;
+      const cr = getCritChanceDecimal();
+      const cm = getCritDamageMultiplier();
+      document.getElementById("playerCritRate").textContent =
+        `${Math.min(100, Math.round(cr * 1000) / 10)}%`;
+      document.getElementById("playerCritMult").textContent =
+        `${Math.round(cm * 1000) / 10}%`;
+      renderBackpackUI();
+    }
+
+    function formatEquipStats(it) {
+      const parts = [];
+      if (it.atk) parts.push(`攻击 +${it.atk}`);
+      if (it.def) parts.push(`护甲 +${it.def}`);
+      if (it.maxHp) parts.push(`生命 +${it.maxHp}`);
+      return parts.join(" · ");
+    }
+
+    function removeFromInventory(id) {
+      player.equipmentInventory = player.equipmentInventory.filter((x) => x !== id);
+    }
+
+    /**
+     * 穿上装备：按 slot 落到三栏之一；若该栏已有装备则卸下回到背包。
+     */
+    function equipItemById(id) {
+      const it = EQUIP_BY_ID[id];
+      if (!it || !player.equipmentObtained.has(id)) return;
+        const slot = it.slot;
+        const prev = player.equipmentEquipped[slot];
+        removeFromInventory(id);
+        if (prev && prev !== id) {
+          player.equipmentInventory.push(prev);
+        }
+        player.equipmentEquipped[slot] = id;
+        const prevHp = player.hp;
+        const prevMax = player.maxHp;
+        recalcPlayerCombatStatsFromLevel();
+        // 最大生命变化时，按比例保留当前血量体感
+        if (player.maxHp !== prevMax) {
+          const ratio = prevMax > 0 ? prevHp / prevMax : 1;
+          player.hp = Math.min(player.maxHp, Math.max(1, Math.floor(player.maxHp * ratio)));
+        }
+    }
+
+    function renderBackpackUI() {
+      ["weapon", "armor", "charm"].forEach((slot) => {
+        const id = player.equipmentEquipped[slot];
+        const el = document.getElementById(
+          slot === "weapon" ? "slotWeapon" : slot === "armor" ? "slotArmor" : "slotCharm"
+        );
+        if (!id) {
+          el.innerHTML = `<span class="tier-white">空</span>`;
+          return;
+        }
+        const it = EQUIP_BY_ID[id];
+        const tc = `tier-${it.tier}`;
+        el.innerHTML = `<span class="${tc}">${it.name}</span><br/><span style="font-size:0.68rem;color:var(--text-dim)">${formatEquipStats(
+          it
+        )}</span>`;
+      });
+
+      const bless = document.getElementById("wushenBuffLine");
+      if (hasWushenBlessing()) {
+        bless.style.display = "block";
+        bless.textContent = `武神的祝福：全体属性 +${GAME_CONFIG.wushenBlessingFlat}（已集齐金色装备）`;
+      } else {
+        bless.style.display = "none";
+      }
+
+      const invEl = document.getElementById("inventoryList");
+      const inv = player.equipmentInventory.filter(Boolean);
+      if (!inv.length) {
+        invEl.innerHTML = '<span style="opacity:0.65">背包中暂无未穿戴装备。</span>';
+        return;
+      }
+      invEl.innerHTML =
+        '<div style="font-size:0.7rem;color:var(--text-dim);margin-bottom:6px;">持有（未穿戴）</div>' +
+        inv
+          .map((id) => {
+            const it = EQUIP_BY_ID[id];
+            const tc = `tier-${it.tier}`;
+            const disabled = equipmentModalOpen ? "disabled" : "";
+            return `<div class="inv-row"><span><span class="${tc}">${it.name}</span> · ${formatEquipStats(
+              it
+            )}</span><button type="button" class="btn-inline" data-equip-inv="${id}" ${disabled}>装备</button></div>`;
+          })
+          .join("");
+      invEl.querySelectorAll("[data-equip-inv]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          if (equipmentModalOpen || battleLocked) return;
+          const eid = e.currentTarget.getAttribute("data-equip-inv");
+          equipItemById(eid);
+          renderPlayerUI();
+        });
+      });
+    }
+
+    /**
+     * 从尚未获得的装备中按品质权重掷骰，返回一件装备定义或 null。
+     * 若已收集齐全部装备，则不再掉落。
+     */
+    function tryRollEquipmentDrop() {
+      if (hasAllEquipmentObtained()) return null;
+      if (Math.random() >= GAME_CONFIG.equipmentDropChance) return null;
+      const unobtained = EQUIPMENT_LIST.filter((e) => !player.equipmentObtained.has(e.id));
+      if (!unobtained.length) return null;
+
+      const tierOrder = ["white", "blue", "purple", "gold"];
+      let totalW = 0;
+      const blocks = [];
+      for (const t of tierOrder) {
+        const pool = unobtained.filter((e) => e.tier === t);
+        if (!pool.length) continue;
+        const w = TIER_WEIGHTS[t];
+        totalW += w;
+        blocks.push({ weight: w, pool });
+      }
+      if (!totalW || !blocks.length) return null;
+
+      const thr = Math.random() * totalW;
+      let acc = 0;
+      for (const b of blocks) {
+        acc += b.weight;
+        if (thr < acc) {
+          return b.pool[Math.floor(Math.random() * b.pool.length)];
+        }
+      }
+      const last = blocks[blocks.length - 1];
+      return last.pool[Math.floor(Math.random() * last.pool.length)];
+    }
+
+    function openEquipmentModal(item, onClose) {
+      pendingEquipmentItem = item;
+      equipmentModalOpen = true;
+      battleLocked = true;
+      afterEquipmentModal = onClose;
+      const modal = document.getElementById("equipmentModal");
+      const tierName = TIER_LABEL[item.tier] || item.tier;
+      document.getElementById("eqModalBody").innerHTML =
+        `品质：<strong class="tier-${item.tier}">${tierName}</strong><br/>` +
+        `<strong>${item.name}</strong>（${formatEquipStats(item)}）<br/><br/>是否立即装备？若该栏已有装备，将被换下并回到背包。`;
+      modal.classList.add("modal--open");
+      modal.setAttribute("aria-hidden", "false");
+      renderPlayerUI();
+    }
+
+    function closeEquipmentModal() {
+      const modal = document.getElementById("equipmentModal");
+      modal.classList.remove("modal--open");
+      modal.setAttribute("aria-hidden", "true");
+      equipmentModalOpen = false;
+      pendingEquipmentItem = null;
+      const cb = afterEquipmentModal;
+      afterEquipmentModal = null;
+      if (typeof cb === "function") cb();
+    }
+
+    function finalizeAfterKillAndSpawn() {
+      spawnMonster();
+      renderPlayerUI();
+      renderMonsterInfoUI();
+      renderBattleCards();
+      battleLocked = false;
+      setAllSkillCardsDisabled(false);
+      setLog(
+        document.getElementById("battleLog").innerHTML +
+          ` 新的敌人出现：<strong>${monster.name}</strong>！`
+      );
+    }
+
+    document.getElementById("eqModalEquip").addEventListener("click", () => {
+      if (!pendingEquipmentItem) return;
+      equipItemById(pendingEquipmentItem.id);
+      closeEquipmentModal();
+    });
+
+    document.getElementById("eqModalLater").addEventListener("click", () => {
+      closeEquipmentModal();
+    });
+
+    function renderMonsterInfoUI() {
+      if (!monster) return;
+      document.getElementById("monsterAvatarInfo").textContent = monster.emoji;
+      document.getElementById("monsterNameInfo").textContent = monster.name;
+      document.getElementById("monsterHpInfo").textContent = Math.max(0, Math.floor(monster.hp));
+      document.getElementById("monsterMaxHpInfo").textContent = Math.floor(monster.maxHp);
+      document.getElementById("monsterAtkInfo").textContent = Math.floor(monster.atk);
+      document.getElementById("monsterDefInfo").textContent = Math.floor(monster.def);
+      document.getElementById("monsterSkillInfo").innerHTML = getMonsterSkillDisplayHtml();
+      document.getElementById("monsterDropsInfo").textContent =
+        `金币 ${monster.goldMin}–${monster.goldMax} · 经验 ${monster.expMin}–${monster.expMax}`;
+    }
+
+    function createCardElement(options) {
+      const el = document.createElement("div");
+      el.className = "card " + (options.isMonster ? "card--monster" : "");
+      el.dataset.cardRole = options.role || "skill";
+      if (options.skillId) el.dataset.skillId = options.skillId;
+      el.innerHTML =
+        `<div class="card-emoji">${options.emoji}</div>` +
+        `<div class="card-title">${options.title}</div>` +
+        `<div class="card-desc">${options.desc || ""}</div>` +
+        (options.extraHtml || "");
+      return el;
+    }
+
+    /**
+     * 初始加载与每次新怪：渲染 1 张怪物卡 + 多张技能卡。
+     * 怪物卡仅展示与战场氛围，不可点击；技能卡绑定点击。
+     */
+    function renderBattleCards() {
+      const mZone = document.getElementById("monsterCardZone");
+      const sZone = document.getElementById("skillCardZone");
+      mZone.innerHTML = "";
+      sZone.innerHTML = "";
+      if (!monster) return;
+
+      const mCard = createCardElement({
+        isMonster: true,
+        role: "monster",
+        emoji: monster.emoji,
+        title: monster.name,
+        desc: "点击下方的技能卡进行战斗",
+        extraHtml:
+          `<div class="card-stats">HP ${Math.floor(monster.hp)}/${Math.floor(monster.maxHp)} · ATK ${Math.floor(monster.atk)} · DEF ${Math.floor(monster.def)}<br/>技能：${getMonsterSkillDisplayHtml()}<br/>本场秘术：<strong>${getEncounterSkillTitle()}</strong><br/>掉落 金${monster.goldMin}–${monster.goldMax} / 经${monster.expMin}–${monster.expMax}</div>`,
+      });
+      mZone.appendChild(mCard);
+
+      const order = ["smash", "heal", "critRate", "critDmg"];
+      order.forEach((key) => {
+        const s = SKILL_TYPES[key];
+        const el = createCardElement({
+          role: "skill",
+          skillId: s.id,
+          emoji: s.emoji,
+          title: s.title,
+          desc: s.desc,
+        });
+        el.addEventListener("click", onSkillCardClick);
+        sZone.appendChild(el);
+      });
+
+      const enc = encounterRandomSkillId && ENCOUNTER_SKILL_TYPES[encounterRandomSkillId];
+      if (enc) {
+        const usedEnc = encounterSkillUsedThisMonster;
+        const el = createCardElement({
+          role: "skill",
+          skillId: enc.id,
+          emoji: enc.emoji,
+          title: enc.title,
+          desc: enc.desc,
+          extraHtml: usedEnc
+            ? `<div class="card-stats" style="color:var(--text-dim)">已使用</div>`
+            : `<div class="card-stats" style="color:var(--accent-gold)">本场随机 · 仅一次</div>`,
+        });
+        el.classList.add("card--encounter");
+        if (usedEnc) {
+          el.classList.add("card--disabled");
+          el.title = "本怪秘术已使用过";
+        } else el.addEventListener("click", onSkillCardClick);
+        sZone.appendChild(el);
+      }
+
+      updateSkillCardsUsedState();
+    }
+
+    function refreshMonsterCardText() {
+      const mZone = document.getElementById("monsterCardZone");
+      const card = mZone.querySelector(".card--monster");
+      if (!card || !monster) return;
+      const stats = card.querySelector(".card-stats");
+      if (stats) {
+        stats.innerHTML =
+          `HP ${Math.floor(monster.hp)}/${Math.floor(monster.maxHp)} · ATK ${Math.floor(monster.atk)} · DEF ${Math.floor(monster.def)}<br/>技能：${getMonsterSkillDisplayHtml()}<br/>本场秘术：<strong>${getEncounterSkillTitle()}</strong><br/>掉落 金${monster.goldMin}–${monster.goldMax} / 经${monster.expMin}–${monster.expMax}`;
+      }
+    }
+
+    function setAllSkillCardsDisabled(disabled) {
+      document.querySelectorAll("#skillCardZone .card").forEach((c) => {
+        if (disabled) c.classList.add("card--disabled");
+        else c.classList.remove("card--disabled");
+      });
+    }
+
+    /** 根据「本怪已用过」灰掉对应卡（与全锁并存：全锁结束后再应用） */
+    function updateSkillCardsUsedState() {
+      document.querySelectorAll("#skillCardZone .card").forEach((c) => {
+        const id = c.dataset.skillId;
+        if (!id) return;
+        if (id === encounterRandomSkillId && encounterSkillUsedThisMonster) {
+          c.classList.add("card--disabled");
+        } else {
+          c.classList.remove("card--disabled");
+        }
+      });
+    }
+
+    function pulseCard(el) {
+      el.classList.add("card--pulse");
+      setTimeout(() => el.classList.remove("card--pulse"), 220);
+    }
+
+    /**
+     * 玩家点击技能卡后的主流程：
+     * 1) 若 battleLocked 则直接 return（防重复点击）
+     * 2) 解析技能，更新玩家/怪物状态
+     * 3) 若怪物仍存活则怪物反击（可被冰锥冻结跳过）
+     * 4) 判定胜负；胜利则发奖励、升级检测、生成新怪并重绘卡牌
+     */
+    function onSkillCardClick(ev) {
+      if (battleLocked || equipmentModalOpen || !monster || player.hp <= 0) return;
+      const card = ev.currentTarget;
+      const skillId = card.dataset.skillId;
+      if (!skillId) return;
+      if (skillId === encounterRandomSkillId && encounterSkillUsedThisMonster) return;
+
+      battleLocked = true;
+      setAllSkillCardsDisabled(true);
+      pulseCard(card);
+
+      /** 火云术：每回合「出牌前」先结算灼烧；若灼烧击杀则本张卡不消耗、不执行卡面效果 */
+      let burnStartPrefix = "";
+      if (activeFireCloud && monster.hp > 0) {
+        const dot = applyFireCloudBurnDamage();
+        burnStartPrefix = `<strong>火云术</strong>：回合开始前造成 <strong>${dot}</strong> 点真实伤害（<strong>无视防御</strong>）。<br/>`;
+        if (monster.hp <= 0) {
+          onMonsterDefeated(burnStartPrefix);
+          return;
+        }
+      }
+
+      const L = (html) => setLog(burnStartPrefix + html);
+
+      // —— 玩家阶段：执行技能效果 ——
+      if (skillId === "smash") {
+        const r = computeSmashDamageVsMonster();
+        monster.hp -= r.dealt;
+        let greedLine = "";
+        if (greedNextSmashHeal) {
+          const gh = Math.max(0, Math.floor(r.dealt * 0.6));
+          player.hp = Math.min(player.maxHp + getDivineWrathBonus(), player.hp + gh);
+          greedNextSmashHeal = false;
+          greedLine = ` <strong>贪婪</strong>：回复 <strong>${gh}</strong> 点生命。`;
+        }
+        const critTag = r.isCrit
+          ? `<strong>暴击！</strong>（倍率 ${r.critMultDisplay}%）`
+          : "未暴击";
+        L(
+          `你使用<strong>猛击</strong>：${critTag}，扣血前约 <strong>${r.rawBeforeDef}</strong>，实际 <strong>${r.dealt}</strong>（已计防御）。当前暴击率约 ${r.critChancePct}%。${greedLine}`
+        );
+      } else if (skillId === "critRate") {
+        player.critCardUses = (player.critCardUses || 0) + 1;
+        const p = Math.round(getCritChanceDecimal() * 1000) / 10;
+        L(`你研习<strong>暴击</strong>：暴击率提升至约 <strong>${Math.min(100, p)}%</strong>。`);
+      } else if (skillId === "critDmg") {
+        player.critDmgCardUses = (player.critDmgCardUses || 0) + 1;
+        const m = Math.round(getCritDamageMultiplier() * 1000) / 10;
+        L(`你锤炼<strong>爆伤</strong>：暴击伤害倍率现为 <strong>${m}%</strong>。`);
+      } else if (skillId === "heal") {
+        const healAmt = Math.floor(player.maxHp * GAME_CONFIG.healCardMaxHpRatio);
+        player.hp = Math.min(player.maxHp, player.hp + healAmt);
+        L(`你使用<strong>治疗</strong>，恢复 <strong>${healAmt}</strong> 点生命（最大生命 ×${Math.round(
+          GAME_CONFIG.healCardMaxHpRatio * 100
+        )}%）。`);
+      } else if (skillId === "fireCloud") {
+        activeFireCloud = true;
+        L(
+          `你施展<strong>火云术</strong>：点燃持续至该怪死亡；之后<strong>每回合开始前</strong>造成 <strong>6</strong> 点真实伤害（<strong>无视怪物防御</strong>，换怪后失效）。`
+        );
+      } else if (skillId === "iceSpike") {
+        monsterSkipNextCounter += 1;
+        L(`你施展<strong>冰锥术</strong>：怪物下一次反击将被冻结。`);
+      } else if (skillId === "divineWrath") {
+        buffDivineWrathThisExchange = true;
+        player.hp = Math.min(player.maxHp + 20, player.hp + 20);
+        L(
+          `你发动<strong>神怒</strong>：本回合攻击、防御、生命上限各 <strong>+20</strong>（至怪物反击后结束）。`
+        );
+      } else if (skillId === "nullify") {
+        nullifyMonsterSpecialNextCounter = true;
+        L(`你施展<strong>破万法</strong>：本回合怪物特殊技能将被压制。`);
+      } else if (skillId === "greed") {
+        greedNextSmashHeal = true;
+        L(`你发动<strong>贪婪</strong>：下一次<strong>猛击</strong>后，将回复该次实际伤害的 <strong>60%</strong> 生命。`);
+      } else if (skillId === "eternalGuard") {
+        player.bonusDef = (player.bonusDef || 0) + 10;
+        recalcPlayerCombatStatsFromLevel();
+        L(`你获得<strong>永恒守护</strong>：防御永久 <strong>+10</strong>。`);
+      } else if (skillId === "judgment") {
+        const jd = Math.max(1, Math.floor(monster.maxHp * 0.7));
+        monster.hp -= jd;
+        L(`你施展<strong>审判</strong>：造成 <strong>${jd}</strong> 点伤害（目标生命上限的 70%）。`);
+      }
+
+      if (skillId === encounterRandomSkillId) encounterSkillUsedThisMonster = true;
+
+      renderPlayerUI();
+      renderMonsterInfoUI();
+      refreshMonsterCardText();
+
+      window.setTimeout(() => {
+        if (monster.hp <= 0) {
+          onMonsterDefeated();
+          return;
+        }
+
+        // —— 怪物反击（冰锥可跳过；破万法已在 compute 中处理） ——
+        if (monsterSkipNextCounter > 0) {
+          monsterSkipNextCounter -= 1;
+          setLog(
+            document.getElementById("battleLog").innerHTML +
+              ` <strong>冰锥术</strong>：怪物攻击被冻结，本回合未造成伤害。`
+          );
+        } else {
+          const strike = computeMonsterCounterattack();
+          player.hp -= strike.total;
+          setLog(document.getElementById("battleLog").innerHTML + ` ${strike.logHtml}`);
+          triggerDamageFlash();
+        }
+
+        buffDivineWrathThisExchange = false;
+        nullifyMonsterSpecialNextCounter = false;
+
+        renderPlayerUI();
+        renderMonsterInfoUI();
+        refreshMonsterCardText();
+
+        if (monster.hp <= 0) {
+          onMonsterDefeated();
+          return;
+        }
+
+        if (player.hp <= 0) {
+          setLog(`<strong>你倒下了…</strong> 刷新页面重新开始。`);
+          battleLocked = true;
+          return;
+        }
+
+        battleLocked = false;
+        setAllSkillCardsDisabled(false);
+        updateSkillCardsUsedState();
+      }, 320);
+    }
+
+    function rollInt(min, max) {
+      return Math.floor(min + Math.random() * (max - min + 1));
+    }
+
+    /**
+     * 怪物死亡：在区间内随机金币与经验；
+     * 经验满则升级：提高等级并增加基础三维（在 recalc 中体现），回满血可选这里不做满血以免太简单；
+     * 然后 kills++，召唤下一只怪，解锁点击。
+     */
+    function onMonsterDefeated(logPrefix) {
+      const pre = typeof logPrefix === "string" ? logPrefix : "";
+      const g = rollInt(monster.goldMin, monster.goldMax);
+      const e = rollInt(monster.expMin, monster.expMax);
+      player.gold += g;
+      player.exp += e;
+      setLog(
+        pre +
+          `<strong>${monster.name}</strong> 被击败！获得金币 <strong>${g}</strong>、经验 <strong>${e}</strong>。`
+      );
+
+      // 升级循环：可能一次获得大量经验连升多级
+      while (player.exp >= player.expToNext) {
+        player.exp -= player.expToNext;
+        player.level += 1;
+        player.expToNext = Math.floor(GAME_CONFIG.expPerLevel * Math.pow(1.12, player.level - 1));
+        recalcPlayerCombatStatsFromLevel();
+        // 升级时小幅回复，增加爽感（可按需删除）
+        player.hp = Math.min(player.maxHp, player.hp + Math.floor(player.maxHp * 0.15));
+      }
+
+      player.kills += 1;
+
+      const dropped = tryRollEquipmentDrop();
+      if (dropped) {
+        // 先记入「已获得」，确保全收集后不再进入掉落池；未立即穿戴则留在背包
+        player.equipmentObtained.add(dropped.id);
+        player.equipmentInventory.push(dropped.id);
+        renderPlayerUI();
+        openEquipmentModal(dropped, () => {
+          finalizeAfterKillAndSpawn();
+        });
+        setLog(
+          document.getElementById("battleLog").innerHTML +
+            ` <strong>掉落装备：</strong>${TIER_LABEL[dropped.tier]} · ${dropped.name}。`
+        );
+        return;
+      }
+
+      finalizeAfterKillAndSpawn();
+    }
+
+    document.getElementById("btnUpgradeAtk").addEventListener("click", () => {
+      if (battleLocked || equipmentModalOpen) return;
+      const cost = getShopAtkCost();
+      if (player.gold < cost) return;
+      player.gold -= cost;
+      player.shopAtkTimes += 1;
+      player.bonusAtk = (player.bonusAtk || 0) + GAME_CONFIG.shopAtkBonus;
+      recalcPlayerCombatStatsFromLevel();
+      renderPlayerUI();
+    });
+
+    document.getElementById("btnUpgradeHp").addEventListener("click", () => {
+      if (battleLocked || equipmentModalOpen) return;
+      const cost = getShopHpCost();
+      if (player.gold < cost) return;
+      player.gold -= cost;
+      player.shopHpTimes += 1;
+      player.bonusMaxHp = (player.bonusMaxHp || 0) + GAME_CONFIG.shopHpBonus;
+      const oldRatio = player.hp / player.maxHp;
+      recalcPlayerCombatStatsFromLevel();
+      player.hp = Math.min(player.maxHp, Math.max(1, Math.floor(player.maxHp * oldRatio)));
+      renderPlayerUI();
+    });
+
+    function initGame() {
+      player.bonusAtk = player.bonusAtk || 0;
+      player.bonusMaxHp = player.bonusMaxHp || 0;
+      player.bonusDef = player.bonusDef || 0;
+      if (!(player.equipmentObtained instanceof Set)) {
+        player.equipmentObtained = new Set();
+      }
+      player.equipmentInventory = player.equipmentInventory || [];
+      player.equipmentEquipped = player.equipmentEquipped || {
+        weapon: null,
+        armor: null,
+        charm: null,
+      };
+      equipmentModalOpen = false;
+      pendingEquipmentItem = null;
+      afterEquipmentModal = null;
+      document.getElementById("equipmentModal").classList.remove("modal--open");
+      recalcPlayerCombatStatsFromLevel();
+      spawnMonster();
+      renderPlayerUI();
+      renderMonsterInfoUI();
+      renderBattleCards();
+      setLog(
+        `点击卡牌行动。每只新怪随机一张<strong>金色秘术</strong>（本场：<strong>${getEncounterSkillTitle()}</strong>，对该怪<strong>仅可使用一次</strong>）；猛击/治疗等其余卡可反复使用。击败怪物仍可能掉落装备。`
+      );
+    }
+
+    initGame();
+  </script>
+</body>
+</html>
